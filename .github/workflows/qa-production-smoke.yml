@@ -32,13 +32,34 @@ jobs:
       - name: Install application dependencies
         run: npm ci
 
+      - name: Build the pull request Pages preview
+        if: github.event_name == 'pull_request'
+        run: npm run build
+
       - name: Install isolated browser QA tools (do not modify lockfile)
         run: npm install --no-save --package-lock=false --ignore-scripts @playwright/test@1.56.1
 
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
+      - name: Pull request Pages preview browser smoke
+        if: github.event_name == 'pull_request'
+        env:
+          SPACE_PEOPLE_BASE_URL: http://127.0.0.1:8788
+        run: |
+          npx --yes wrangler@4.172.1 pages dev out --compatibility-date=2025-01-01 --ip 127.0.0.1 --port 8788 > /tmp/pages-preview.log 2>&1 &
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:8788/ > /dev/null; then
+              node scripts/qa/post-release-smoke.mjs
+              exit $?
+            fi
+            sleep 1
+          done
+          cat /tmp/pages-preview.log
+          exit 1
+
       - name: Production HTTP and browser smoke
+        if: github.event_name == 'workflow_dispatch'
         env:
           SPACE_PEOPLE_BASE_URL: https://spacepeople.elelier.com
         run: node scripts/qa/post-release-smoke.mjs

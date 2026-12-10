@@ -27,6 +27,7 @@ export function SpaceCounter({
   const [error, setError] = useState(false);
   const [selectedMission, setSelectedMission] = useState<MissionDetailedData | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const isInitialLoading = data.message === "loading";
 
   const fetchData = useCallback(async () => {
     try {
@@ -91,6 +92,8 @@ export function SpaceCounter({
               <div className="absolute inset-1 rounded-full bg-gradient-to-br from-blue-900 to-indigo-900 flex items-center justify-center">
                 <AnimatePresence mode="wait">
                   <motion.div
+                    aria-live="polite"
+                    aria-busy={isInitialLoading}
                     key={data.number}
                     initial={{ scale: 0.8, opacity: 0 }}
                     animate={{
@@ -101,7 +104,7 @@ export function SpaceCounter({
                     transition={{ duration: 0.5 }}
                     className="text-5xl sm:text-7xl font-bold text-white"
                   >
-                    {data.number}
+                    {isInitialLoading ? "…" : data.number}
                   </motion.div>
                 </AnimatePresence>
               </div>
