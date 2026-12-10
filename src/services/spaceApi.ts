@@ -18,6 +18,7 @@ export interface SpaceData {
 
 const API_URL = "/api/space-people";
 const CACHE_TTL_MS = 5 * 60 * 1000;
+const CLIENT_REQUEST_TIMEOUT_MS = 25_000;
 
 let cachedData: SpaceData | null = null;
 let cacheTimestamp = 0;
@@ -60,7 +61,7 @@ function normalizeSpaceData(data: any): SpaceData | null {
   const number = typeof data.number === "number" ? data.number : people.length;
   const message = typeof data.message === "string" ? data.message : "success";
 
-  if (!people.length && number === 0) {
+  if (!people.length || number !== people.length) {
     return null;
   }
 
@@ -89,6 +90,7 @@ export async function getPeopleInSpace(): Promise<SpaceData> {
   try {
     const response = await fetch(API_URL, {
       cache: "no-store",
+      signal: AbortSignal.timeout(CLIENT_REQUEST_TIMEOUT_MS)
     });
 
     if (response.ok) {

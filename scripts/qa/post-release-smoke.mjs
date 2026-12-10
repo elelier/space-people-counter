@@ -76,7 +76,11 @@ await mkdir(SCREENSHOTS_DIR, { recursive: true });
 let browser;
 try {
   const { chromium } = await import('@playwright/test');
-  browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+  const launchOptions = { headless: true, args: ['--no-sandbox'] };
+  if (process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH) {
+    launchOptions.executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
+  }
+  browser = await chromium.launch(launchOptions);
   const errors = [];
   const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, permissions: ['clipboard-read', 'clipboard-write'] });
   await context.route(/google-analytics\.com|googletagmanager\.com|\/g\/collect/, route => route.abort('blockedbyclient'));
@@ -103,23 +107,154 @@ try {
     await page.screenshot({ path: SCREENSHOTS_DIR + '/desktop-production.png', fullPage: true });
     assert.deepEqual(errors, [], 'Uncaught JavaScript page errors');
   });
-  await check('counter initial zero before API response (controlled latency)', async () => {
+  await check('counter hides zero while the initial API response is pending', async () => {
     assert.ok(livePeople, 'requires validated production roster fixture');
-    const zeroContext = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    const loadingContext = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     try {
-      await zeroContext.route('**/api/space-people', async route => {
+      await loadingContext.route('**/api/space-people', async route => {
         await new Promise(resolve => setTimeout(resolve, 2200));
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(livePeople) });
       });
-      await zeroContext.route(/google-analytics\.com|googletagmanager\.com|\/g\/collect/, route => route.abort('blockedbyclient'));
-      const zeroPage = await zeroContext.newPage();
-      await zeroPage.goto(BASE_URL + '/', { waitUntil: 'domcontentloaded', timeout: 45000 });
-      const counter = zeroPage.locator('[aria-live="polite"][aria-busy="true"]').first();
+      await loadingContext.route(/google-analytics\.com|googletagmanager\.com|\/g\/collect/, route => route.abort('blockedbyclient'));
+      const loadingPage = await loadingContext.newPage();
+      await loadingPage.goto(BASE_URL + '/', { waitUntil: 'domcontentloaded', timeout: 45000 });
+      const counter = loadingPage.locator('[aria-live="polite"][aria-busy="true"]').first();
       await counter.waitFor({ timeout: 7000 });
-      assert.equal((await counter.innerText()).trim(), '0');
-      await zeroPage.locator('[aria-live="polite"][aria-busy="false"]').first().waitFor({ timeout: 15000 });
+      assert.equal((await counter.innerText()).trim(), '…');
+      assert.equal(await loadingPage.getByText('Consultando datos de astronautas...', { exact: true }).isVisible(), true);
+      const loadedCounter = loadingPage.locator('[aria-live="polite"][aria-busy="false"]').first();
+      await loadedCounter.waitFor({ timeout: 15000 });
+      assert.equal((await loadedCounter.innerText()).trim(), String(livePeople.number));
     } finally {
-      await zeroContext.close();
+      await loadingContext.close();
+    }
+  });
+  await check('counter rejects a zero count that conflicts with its roster', async () => {
+    const invalidContext = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    try {
+      await invalidContext.route('**/api/space-people', route => route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          number: 0,
+          people: [{ name: 'Example Astronaut', craft: 'ISS' }],
+          message: 'success',
+          status: 'live',
+          source: 'test-fixture',
+          isFallback: false
+        })
+      }));
+      await invalidContext.route(/google-analytics\.com|googletagmanager\.com|\/g\/collect/, route => route.abort('blockedbyclient'));
+      const invalidPage = await invalidContext.newPage();
+      await invalidPage.goto(BASE_URL + '/', { waitUntil: 'domcontentloaded', timeout: 45000 });
+      const counter = invalidPage.locator('[aria-live="polite"][aria-busy="false"]').first();
+      await counter.waitFor({ timeout: 15000 });
+      const displayedCount = Number((await counter.innerText()).trim());
+      assert.ok(Number.isInteger(displayedCount) && displayedCount > 0);
+      assert.equal(await invalidPage.getByText('No se pudo actualizar en vivo; mostrando datos de respaldo.', { exact: true }).isVisible(), true);
+    } finally {
+      await invalidContext.close();
+    }
+  });
+  await check('counter falls back when the API request times out', async () => {
+    const timeoutContext = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    try {
+      await timeoutContext.addInitScript(() => {
+        const nativeFetch = window.fetch.bind(window);
+        window.fetch = (input, init) => {
+          const requestUrl = input instanceof Request ? input.url : String(input);
+          if (new URL(requestUrl, window.location.href).pathname !== '/api/space-people') {
+            return nativeFetch(input, init);
+          }
+
+          const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
+          return new Promise((resolve, reject) => {
+            if (!signal) return;
+            const rejectOnAbort = () => reject(signal.reason ?? new DOMException('Request aborted', 'AbortError'));
+            if (signal.aborted) {
+              rejectOnAbort();
+            } else {
+              signal.addEventListener('abort', rejectOnAbort, { once: true });
+            }
+          });
+        };
+      });
+      await timeoutContext.route(/google-analytics\.com|googletagmanager\.com|\/g\/collect/, route => route.abort('blockedbyclient'));
+      const timeoutPage = await timeoutContext.newPage();
+      await timeoutPage.goto(BASE_URL + '/', { waitUntil: 'domcontentloaded', timeout: 45000 });
+      const counter = timeoutPage.locator('[aria-live="polite"][aria-busy="false"]').first();
+      await counter.waitFor({ timeout: 35000 });
+      const displayedCount = Number((await counter.innerText()).trim());
+      assert.ok(Number.isInteger(displayedCount) && displayedCount > 0);
+      assert.equal(await timeoutPage.getByText('No se pudo actualizar en vivo; mostrando datos de respaldo.', { exact: true }).isVisible(), true);
+    } finally {
+      await timeoutContext.close();
+    }
+  });
+  await check('counter shows labeled fallback when the API fetch is rejected', async () => {
+    const failedContext = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    try {
+      await failedContext.route('**/api/space-people', route => route.abort('failed'));
+      await failedContext.route(/google-analytics\.com|googletagmanager\.com|\/g\/collect/, route => route.abort('blockedbyclient'));
+      const failedPage = await failedContext.newPage();
+      await failedPage.goto(BASE_URL + '/', { waitUntil: 'domcontentloaded', timeout: 45000 });
+      const counter = failedPage.locator('[aria-live="polite"][aria-busy="false"]').first();
+      await counter.waitFor({ timeout: 15000 });
+      assert.equal((await counter.innerText()).trim(), '10');
+      assert.equal(await failedPage.getByText('No se pudo actualizar en vivo; mostrando datos de respaldo.', { exact: true }).isVisible(), true);
+    } finally {
+      await failedContext.close();
+    }
+  });
+  await check('counter shows labeled fallback for empty and malformed API responses', async () => {
+    const invalidResponses = [
+      { status: 204, contentType: 'application/json', body: '' },
+      { status: 200, contentType: 'application/json', body: '{malformed json' },
+      { status: 200, contentType: 'application/json', body: JSON.stringify({ number: 0, people: [] }) }
+    ];
+
+    for (const response of invalidResponses) {
+      const invalidContext = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+      try {
+        await invalidContext.route('**/api/space-people', route => route.fulfill(response));
+        await invalidContext.route(/google-analytics\.com|googletagmanager\.com|\/g\/collect/, route => route.abort('blockedbyclient'));
+        const invalidPage = await invalidContext.newPage();
+        await invalidPage.goto(BASE_URL + '/', { waitUntil: 'domcontentloaded', timeout: 45000 });
+        const counter = invalidPage.locator('[aria-live="polite"][aria-busy="false"]').first();
+        await counter.waitFor({ timeout: 15000 });
+        assert.equal((await counter.innerText()).trim(), '10');
+        assert.equal(await invalidPage.getByText('No se pudo actualizar en vivo; mostrando datos de respaldo.', { exact: true }).isVisible(), true);
+      } finally {
+        await invalidContext.close();
+      }
+    }
+  });
+  await check('counter labels a static API fallback when all upstream sources fail', async () => {
+    assert.ok(livePeople, 'requires validated production roster fixture');
+    const fallbackContext = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    try {
+      await fallbackContext.route('**/api/space-people', route => route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ...livePeople,
+          message: 'success (fallback; stale snapshot)',
+          status: 'fallback',
+          source: 'static-fallback',
+          isFallback: true,
+          lastSuccessfulUpdate: null,
+          error: 'Every upstream source failed or returned invalid data'
+        })
+      }));
+      await fallbackContext.route(/google-analytics\.com|googletagmanager\.com|\/g\/collect/, route => route.abort('blockedbyclient'));
+      const fallbackPage = await fallbackContext.newPage();
+      await fallbackPage.goto(BASE_URL + '/', { waitUntil: 'domcontentloaded', timeout: 45000 });
+      const counter = fallbackPage.locator('[aria-live="polite"][aria-busy="false"]').first();
+      await counter.waitFor({ timeout: 15000 });
+      assert.equal((await counter.innerText()).trim(), String(livePeople.number));
+      assert.equal(await fallbackPage.getByText('No se pudo actualizar en vivo; mostrando datos de respaldo.', { exact: true }).isVisible(), true);
+    } finally {
+      await fallbackContext.close();
     }
   });
   await check('map drag pauses follow and resume works', async () => {
