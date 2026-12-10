@@ -48,6 +48,7 @@ export function PersonasEnEspacio({ initialData, onDataChange }: PersonasEnEspac
   // Solo comparamos contra una respuesta recibida en esta sesión, nunca el 0 inicial.
   const latestDataRef = useRef<SpaceData | null>(null);
   const requestInFlightRef = useRef(false);
+  const isInitialLoading = data.message === "loading";
 
   // Función para mostrar una alerta
   const showNotification = (type: AlertType, title: string, message: string): void => {
@@ -200,12 +201,12 @@ export function PersonasEnEspacio({ initialData, onDataChange }: PersonasEnEspac
               <div className="absolute inset-0 rounded-full border-t-4 border-blue-500 animate-spin-slow"></div>
               <motion.div
                 aria-live="polite"
-                aria-busy={data.message === "loading"}
+                aria-busy={isInitialLoading}
                 className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-3xl sm:text-4xl md:text-5xl font-bold rounded-full w-24 h-24 sm:w-32 sm:h-32 md:w-40 md:h-40 flex items-center justify-center shadow-lg glow-effect"
                 animate={animateNumber ? { scale: [1, 1.2, 1] } : {}}
                 transition={{ duration: 0.5 }}
               >
-                {data.number}
+                {isInitialLoading ? "…" : data.number}
               </motion.div>
             </div>
 
