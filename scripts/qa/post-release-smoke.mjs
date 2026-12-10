@@ -191,6 +191,72 @@ try {
       await timeoutContext.close();
     }
   });
+  await check('counter shows labeled fallback when the API fetch is rejected', async () => {
+    const failedContext = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    try {
+      await failedContext.route('**/api/space-people', route => route.abort('failed'));
+      await failedContext.route(/google-analytics\.com|googletagmanager\.com|\/g\/collect/, route => route.abort('blockedbyclient'));
+      const failedPage = await failedContext.newPage();
+      await failedPage.goto(BASE_URL + '/', { waitUntil: 'domcontentloaded', timeout: 45000 });
+      const counter = failedPage.locator('[aria-live="polite"][aria-busy="false"]').first();
+      await counter.waitFor({ timeout: 15000 });
+      assert.equal((await counter.innerText()).trim(), '10');
+      assert.equal(await failedPage.getByText('No se pudo actualizar en vivo; mostrando datos de respaldo.', { exact: true }).isVisible(), true);
+    } finally {
+      await failedContext.close();
+    }
+  });
+  await check('counter shows labeled fallback for empty and malformed API responses', async () => {
+    const invalidResponses = [
+      { status: 204, contentType: 'application/json', body: '' },
+      { status: 200, contentType: 'application/json', body: '{malformed json' },
+      { status: 200, contentType: 'application/json', body: JSON.stringify({ number: 0, people: [] }) }
+    ];
+
+    for (const response of invalidResponses) {
+      const invalidContext = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+      try {
+        await invalidContext.route('**/api/space-people', route => route.fulfill(response));
+        await invalidContext.route(/google-analytics\.com|googletagmanager\.com|\/g\/collect/, route => route.abort('blockedbyclient'));
+        const invalidPage = await invalidContext.newPage();
+        await invalidPage.goto(BASE_URL + '/', { waitUntil: 'domcontentloaded', timeout: 45000 });
+        const counter = invalidPage.locator('[aria-live="polite"][aria-busy="false"]').first();
+        await counter.waitFor({ timeout: 15000 });
+        assert.equal((await counter.innerText()).trim(), '10');
+        assert.equal(await invalidPage.getByText('No se pudo actualizar en vivo; mostrando datos de respaldo.', { exact: true }).isVisible(), true);
+      } finally {
+        await invalidContext.close();
+      }
+    }
+  });
+  await check('counter labels a static API fallback when all upstream sources fail', async () => {
+    assert.ok(livePeople, 'requires validated production roster fixture');
+    const fallbackContext = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    try {
+      await fallbackContext.route('**/api/space-people', route => route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ...livePeople,
+          message: 'success (fallback; stale snapshot)',
+          status: 'fallback',
+          source: 'static-fallback',
+          isFallback: true,
+          lastSuccessfulUpdate: null,
+          error: 'Every upstream source failed or returned invalid data'
+        })
+      }));
+      await fallbackContext.route(/google-analytics\.com|googletagmanager\.com|\/g\/collect/, route => route.abort('blockedbyclient'));
+      const fallbackPage = await fallbackContext.newPage();
+      await fallbackPage.goto(BASE_URL + '/', { waitUntil: 'domcontentloaded', timeout: 45000 });
+      const counter = fallbackPage.locator('[aria-live="polite"][aria-busy="false"]').first();
+      await counter.waitFor({ timeout: 15000 });
+      assert.equal((await counter.innerText()).trim(), String(livePeople.number));
+      assert.equal(await fallbackPage.getByText('No se pudo actualizar en vivo; mostrando datos de respaldo.', { exact: true }).isVisible(), true);
+    } finally {
+      await fallbackContext.close();
+    }
+  });
   await check('map drag pauses follow and resume works', async () => {
     const map = page.locator('.leaflet-container').first();
     await map.scrollIntoViewIfNeeded();
