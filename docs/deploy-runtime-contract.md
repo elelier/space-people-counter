@@ -50,8 +50,14 @@ Current documented variables are optional and should not contain secrets:
 - `ISS_API` (optional function override)
 - `NEXT_PUBLIC_GA_ID` (optional/future analytics)
 - `NEXT_PUBLIC_PLAUSIBLE_DOMAIN` (optional/future analytics)
+- `NEXT_PUBLIC_CORE_DB_SIGNAL_ENABLED` (optional, defaults to disabled)
+- `NEXT_PUBLIC_CORE_DB_SIGNAL_ENV` (must be `production` to allow a write)
+- `NEXT_PUBLIC_CORE_DB_URL` (Core DB project URL)
+- `NEXT_PUBLIC_CORE_DB_PUBLISHABLE_KEY` (public client key, never a service-role key)
 
-Do not add Supabase, Core DB, private API keys, or database dependencies unless a future story explicitly requires them.
+The feedback form sends an anonymous `feedback` signal to the Core DB `submit_signal` RPC. It never sends a person, email, phone, browser identifier, or page URL. The message is limited to 500 characters and common email/phone patterns are rejected. Requests time out after 2.5 seconds and failures do not interrupt the page.
+
+The sender is off unless the feature flag, production environment marker, project URL, and publishable key are all set. Keep production credentials out of branch preview settings. Do not use a service-role key in the browser.
 
 ## QA commands
 
