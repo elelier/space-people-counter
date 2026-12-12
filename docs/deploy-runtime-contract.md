@@ -55,7 +55,7 @@ Current documented variables are optional and should not contain secrets:
 - `NEXT_PUBLIC_CORE_DB_URL` (Core DB project URL)
 - `NEXT_PUBLIC_CORE_DB_PUBLISHABLE_KEY` (public client key, never a service-role key)
 
-The feedback form sends an anonymous `feedback` signal to the Core DB `submit_signal` RPC. It never sends a person, email, phone, browser identifier, or page URL. The message is limited to 500 characters and common email/phone patterns are rejected. Requests time out after 2.5 seconds and failures do not interrupt the page.
+The feedback form sends an anonymous `feedback` signal to the Core DB `submit_signal` RPC. Ko-fi and share clicks use `kind=share` with `data.subtype=kofi_click` or `share_click`. Signals never send a person, email, phone, browser identifier, or page URL. Feedback is limited to 500 characters and common email/phone patterns are rejected. Requests time out after 2.5 seconds and failures do not interrupt the page.
 
 The sender is off unless the feature flag, production environment marker, project URL, and publishable key are all set. Keep production credentials out of branch preview settings. Do not use a service-role key in the browser.
 
