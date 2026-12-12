@@ -5,7 +5,7 @@ import { SimpleNavbar } from "@/components/SimpleNavbar";
 import { SimpleHistoricalData } from "@/components/SimpleHistoricalData";
 import { GoogleAnalytics } from "@/components/GoogleAnalytics";
 import { FeedbackButton } from "@/components/FeedbackButton";
-import { sendCoreDbSignal } from "@/lib/coreDbSignal";
+import { KofiClickTracker } from "@/components/KofiClickTracker";
 import { StructuredData } from "@/components/StructuredData";
 import { SpaceData } from "@/services/spaceApi";
 // Removed KofiButton import
@@ -55,17 +55,10 @@ export default function Home() {
           </p>
           <div className="flex justify-center mt-4">
             {/* Direct Ko-fi button without component */}
-            <a
+            <KofiClickTracker
               href="https://ko-fi.com/spacepeoplecounter"
               target="_blank"
               rel="noopener noreferrer"
-              onClick={() => {
-                void sendCoreDbSignal({
-                  kind: "share",
-                  summary: "Clic en Ko-fi",
-                  data: { subtype: "kofi_click" },
-                });
-              }}
               className="inline-flex items-center justify-center gap-2 bg-[#2F2C7D] text-white py-3 px-6 rounded-md transition-all duration-300 hover:bg-[#413B9F] hover:-translate-y-1 hover:shadow-lg"
             >
               <div className="relative w-5 h-5">
@@ -78,7 +71,7 @@ export default function Home() {
                 </svg>
               </div>
               <span className="font-medium">Combustible para la Misión</span>
-            </a>
+            </KofiClickTracker>
           </div>
           <FeedbackButton />
         </div>
