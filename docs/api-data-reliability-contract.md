@@ -156,7 +156,8 @@ These checks do not call external APIs and are safe for CI because upstream heal
 
 ## Non-goals
 
-- No direct table access to Core DB or Supabase.
+- No Supabase table access.
+- No Core DB table access or database-backed space-data API; Core DB is used only for anonymous product signals.
 - No database-backed space-data API or durable cache.
 - No secrets.
 - No major map/chart/UI redesign.
