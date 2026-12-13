@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { recordShareEvent } from "@/lib/analytics";
+import { sendCoreDbSignal } from "@/lib/coreDbSignal";
 import { SHARE_URL, sharePage, type ShareResult } from "@/lib/sharePage";
 
 const messages: Record<ShareResult, string> = {
@@ -19,6 +20,11 @@ export function ShareButton() {
 
   const handleShare = async () => {
     if (pending) return;
+    void sendCoreDbSignal({
+      kind: "share",
+      summary: "Clic en compartir esta página",
+      data: { subtype: "share_click" },
+    });
     setPending(true);
     setResult(null);
 

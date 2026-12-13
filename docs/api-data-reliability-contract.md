@@ -10,7 +10,7 @@ This document defines the reliability and fallback contract for Space People Cou
 - Production domain: `https://spacepeople.elelier.com/`
 - Database: Core DB is used only through its public signal RPC; the data APIs do not access its tables.
 - Supabase: no direct table access from this app.
-- Core DB: anonymous feedback signals only. The space-data reliability endpoints remain independent of Core DB.
+- Core DB: anonymous feedback and share-click signals only. The space-data reliability endpoints remain independent of Core DB.
 - Secrets: none required
 
 ## Contract goal
@@ -156,9 +156,8 @@ These checks do not call external APIs and are safe for CI because upstream heal
 
 ## Non-goals
 
-- No Supabase.
-- No Core DB.
-- No database or durable cache.
+- No direct table access to Core DB or Supabase.
+- No database-backed space-data API or durable cache.
 - No secrets.
 - No major map/chart/UI redesign.
 - No claim that fallback astronaut data is current.

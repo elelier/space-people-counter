@@ -5,6 +5,7 @@ import { SimpleNavbar } from "@/components/SimpleNavbar";
 import { SimpleHistoricalData } from "@/components/SimpleHistoricalData";
 import { GoogleAnalytics } from "@/components/GoogleAnalytics";
 import { FeedbackButton } from "@/components/FeedbackButton";
+import { KofiClickTracker } from "@/components/KofiClickTracker";
 import { StructuredData } from "@/components/StructuredData";
 import { SpaceData } from "@/services/spaceApi";
 // Removed KofiButton import
@@ -54,7 +55,7 @@ export default function Home() {
           </p>
           <div className="flex justify-center mt-4">
             {/* Direct Ko-fi button without component */}
-            <a
+            <KofiClickTracker
               href="https://ko-fi.com/spacepeoplecounter"
               target="_blank"
               rel="noopener noreferrer"
@@ -70,7 +71,7 @@ export default function Home() {
                 </svg>
               </div>
               <span className="font-medium">Combustible para la Misión</span>
-            </a>
+            </KofiClickTracker>
           </div>
           <FeedbackButton />
         </div>
