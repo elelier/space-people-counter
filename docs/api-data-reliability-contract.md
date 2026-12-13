@@ -8,9 +8,9 @@ This document defines the reliability and fallback contract for Space People Cou
 - Repo: `elelier/space-people-counter`
 - Runtime: Cloudflare Pages Functions under `functions/api/*`
 - Production domain: `https://spacepeople.elelier.com/`
-- Database: not verified and not introduced by this contract
-- Supabase: No Supabase work
-- Core DB: No Core DB work
+- Database: Core DB is used only through its public signal RPC; the data APIs do not access its tables.
+- Supabase: no direct table access from this app.
+- Core DB: anonymous feedback signals only. The space-data reliability endpoints remain independent of Core DB.
 - Secrets: none required
 
 ## Contract goal

@@ -4,6 +4,7 @@ import { SpaceStationsInfo } from "@/components/SpaceStationsInfo";
 import { SimpleNavbar } from "@/components/SimpleNavbar";
 import { SimpleHistoricalData } from "@/components/SimpleHistoricalData";
 import { GoogleAnalytics } from "@/components/GoogleAnalytics";
+import { FeedbackButton } from "@/components/FeedbackButton";
 import { StructuredData } from "@/components/StructuredData";
 import { SpaceData } from "@/services/spaceApi";
 // Removed KofiButton import
@@ -71,6 +72,7 @@ export default function Home() {
               <span className="font-medium">Combustible para la Misión</span>
             </a>
           </div>
+          <FeedbackButton />
         </div>
       </div>
     </main>
