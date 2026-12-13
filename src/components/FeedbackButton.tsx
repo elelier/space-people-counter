@@ -63,6 +63,7 @@ export function FeedbackButton() {
           </label>
           <textarea
             id="feedback-message"
+            disabled={status === "sending"}
             required
             maxLength={500}
             rows={3}
